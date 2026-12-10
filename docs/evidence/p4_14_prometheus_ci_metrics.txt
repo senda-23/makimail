@@ -1,0 +1,7 @@
+$ curl -sG http://127.0.0.1:9090/api/v1/query --data-urlencode 'query={__name__=~"makimail_ci_gate_status|makimail_ci_last_run_timestamp_seconds"}' | python3 -c 'import json,sys; [print(r["metric"]["__name__"], r["metric"]["branch"], "run_id="+r["metric"]["run_id"], "=", r["value"][1]) for r in json.load(sys.stdin)["data"]["result"]]'
+makimail_ci_gate_status main run_id=48607701402 = 1
+makimail_ci_last_run_timestamp_seconds main run_id=48607701402 = 1796925010
+makimail_ci_gate_status demo/vulnerable-pr run_id=48609296591 = 0
+makimail_ci_last_run_timestamp_seconds demo/vulnerable-pr run_id=48609296591 = 1796925571
+makimail_ci_gate_status demo/fix-pr run_id=48609293436 = 1
+makimail_ci_last_run_timestamp_seconds demo/fix-pr run_id=48609293436 = 1796926026

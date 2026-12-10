@@ -16,3 +16,20 @@
 13. Travaux futurs : Tempo/OpenTelemetry ; Grafana Alloy (Promtail est déprécié).
 14. Captures : `docs/screenshots/p3_*` ; preuves : `docs/evidence/p3_*` ; manuelle : `p3_07_email_alert.png`.
 15. Prochaine étape : Phase 4 (CI/CD), seulement après le OK.
+
+## Phase 4 — CI/CD DevSecOps (terminée le 2026-12-10)
+1. Workflow `devsecops.yml` : test, sast, sca, secrets, build (GitHub) puis deploy-dast, gate, notify (runner `makimail-local`).
+2. Runner : `~/actions-runner`, service systemd ; approbation obligatoire des contributeurs externes ; forks exclus.
+3. Gate `scripts/security_gate.py` + `security-policy.yml` (exceptions datées) ; règles dans `docs/security-policy.md`.
+4. Email `scripts/notify_email.py` : mot de passe local, aucun secret GitHub. 70 tests verts.
+5. Run `main` 48607701402 vert ; PR #1 `demo/vulnerable-pr` rouge (48609296591) ; PR #2 `demo/fix-pr` vert (48609309262).
+6. Blocage réel : 6 CVE critiques dans `python:3.12.12-slim`, corrigé avec `3.12.16-slim-trixie`.
+7. Trivy 0.69.3 épinglé par digest (version antérieure à la compromission de mars 2026).
+8. Écart : Trivy n'analyse pas `docker-compose.yml` (Dockerfile seulement).
+9. Écart : `fix-pr` ajoute une exception Gitleaks datée, car la fausse clé reste dans l'historique.
+10. Écart : `p4_02` est le `gate-summary.md` réel rendu en image (résumé invisible sans connexion).
+11. Écart : le retour arrière redéploie `main` ; chaque PR lance deux runs (push + pull_request), donc deux emails.
+12. Un run seul dure environ 5 min ; démo en direct : `scripts/demo_reset.sh vulnerable` (puis `fix`).
+13. Phase 5 : `CIGateFailed` devra ignorer les branches `demo/*`, ou rester allumée exprès.
+14. Captures `p4_*` ; manuelles : `p4_04`, `p4_09`, `p4_10`, `p4_11`.
+15. Prochaine étape : Phase 5 (tableaux de bord, alertes, charge), seulement après le OK.

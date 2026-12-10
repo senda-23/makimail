@@ -1,0 +1,15 @@
+$ timeout 300 bash /tmp/claude-1000/s/012169034903/scratchpad/alerts.sh
+== refs/heads/main (open alerts per tool)
+    258 Trivy
+== refs/pull/1/merge (open alerts per tool)
+      1 Bandit
+      1 Gitleaks
+      1 Semgrep OSS
+    258 Trivy
+== refs/pull/2/merge (open alerts per tool)
+      1 Gitleaks
+    258 Trivy
+== new in the vulnerable pull request (code findings)
+Semgrep OSS: avoid-sqlalchemy-text at app/mail/routes.py:81
+Bandit: B608 at app/mail/routes.py:77
+Gitleaks: generic-api-key at app/config.py:47

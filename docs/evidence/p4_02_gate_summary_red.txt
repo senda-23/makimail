@@ -1,0 +1,19 @@
+# gate-summary.md of run https://github.com/senda-23/makimail/actions/runs/48609296591
+## Security gate: ❌ BLOCKED
+
+| Tool | Critical | High | Medium | Low | Blocking |
+|---|---:|---:|---:|---:|---:|
+| semgrep | 0 | 1 | 0 | 0 | 1 |
+| bandit | 0 | 0 | 1 | 0 | 0 |
+| gitleaks | 1 | 0 | 0 | 0 | 1 |
+| trivy-fs | 0 | 0 | 0 | 0 | 0 |
+| trivy-image | 0 | 56 | 93 | 109 | 0 |
+| pip-audit | 0 | 0 | 0 | 0 | 0 |
+| zap | 0 | 0 | 0 | 1 | 0 |
+
+### Blocking findings
+
+- **semgrep** `python.sqlalchemy.security.audit.avoid-sqlalchemy-text.avoid-sqlalchemy-text` at `app/mail/routes.py:81`: sqlalchemy.text passes the constructed SQL statement to the database mostly unchanged. This means that the usual SQL injection protections are not applied and this function is vulnerable to SQL inject
+- **gitleaks** `generic-api-key` at `app/config.py:47`: Detected a Generic API Key, potentially exposing access to various services and sensitive operations. (commit 4fe21cdc)
+
+Warnings (not blocking): 57

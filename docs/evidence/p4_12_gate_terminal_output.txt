@@ -1,0 +1,31 @@
+$ timeout 100 bash /tmp/claude-1000/s/012169034903/scratchpad/gatelog.sh 48609296591; echo; timeout 100 bash /tmp/claude-1000/s/012169034903/scratchpad/gatelog.sh 48609309262
+run https://github.com/senda-23/makimail/actions/runs/48609296591
+TOOL          CRIT  HIGH   MED   LOW
+semgrep          0     1     0     0
+bandit           0     0     1     0
+gitleaks         1     0     0     0
+trivy-fs         0     0     0     0
+trivy-image      0    56    93   109
+pip-audit        0     0     0     0
+zap              0     0     0     1
+BLOCK  semgrep    python.sqlalchemy.security.audit.avoid-sqlalchemy-text.avoid-sqlalchemy-text  app/mail/routes.py:81
+BLOCK  gitleaks   generic-api-key  app/config.py:47
+GATE: BLOCKED
+step: Security gate -> failure
+step: Check out main for rollback -> success
+step: Redeploy main (blocked code must not stay deployed) -> success
+step: Post Check out main for rollback -> success
+
+run https://github.com/senda-23/makimail/actions/runs/48609309262
+TOOL          CRIT  HIGH   MED   LOW
+semgrep          0     0     0     0
+bandit           0     0     0     0
+gitleaks         0     0     0     0
+trivy-fs         0     0     0     0
+trivy-image      0    56    93   109
+pip-audit        0     0     0     0
+zap              0     0     0     1
+GATE: PASS
+step: Security gate -> success
+step: Check out main for rollback -> skipped
+step: Redeploy main (blocked code must not stay deployed) -> skipped
