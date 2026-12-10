@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Phishing simulation{% endblock %}
+{% block content %}
+<div class="banner banner-warn">
+  {{ icon('alert') }}
+  <div><strong>This was a phishing simulation</strong>
+  <span>No harm done and nothing was collected. A real attacker could have used this click against you.</span></div>
+</div>
+<div class="card campaign-form">
+  <h2>What to check next time</h2>
+  <ul>
+    <li>Hover over a link and compare the real address with the displayed one.</li>
+    <li>Be wary of urgency, threats and unexpected rewards.</li>
+    <li>When in doubt, use the <strong>Report phishing</strong> button.</li>
+  </ul>
+  <p class="muted">Message: “{{ msg.subject }}”</p>
+</div>
+{% endblock %}

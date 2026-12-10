@@ -1,0 +1,72 @@
+{% from "_icons.html" import icon, logo %}
+<!doctype html>
+<html lang="en" data-theme="{{ theme|default('dark') }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>{% block title %}makiMail{% endblock %} · makiMail</title>
+  <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+</head>
+<body>
+{% if current_user.is_authenticated %}
+<div class="shell">
+  <aside class="sidebar">
+    <a class="brand" href="{{ url_for('mail.folder', name='inbox') }}">{{ logo(30) }}<span>maki<b>Mail</b></span></a>
+    <a class="btn btn-primary btn-compose" href="{{ url_for('mail.compose') }}">{{ icon('compose') }} Compose</a>
+    <nav class="folders">
+      {% set labels = {'inbox':'Inbox','starred':'Starred','sent':'Sent','drafts':'Drafts','quarantine':'Quarantine','trash':'Trash'} %}
+      {% for f in ['inbox','starred','sent','drafts','quarantine','trash'] %}
+        <a class="folder-link {% if folder == f %}active{% endif %} {% if f == 'quarantine' %}is-danger{% endif %}" href="{{ url_for('mail.folder', name=f) }}">
+          {{ icon(f) }}<span>{{ labels[f] }}</span>
+          {% set n = unread.get(f, 0) if f != 'drafts' else unread.get('drafts', 0) %}
+          {% if n %}<span class="badge {% if f == 'quarantine' %}badge-danger{% elif f == 'drafts' %}badge-muted{% endif %}">{{ n }}</span>{% endif %}
+        </a>
+      {% endfor %}
+    </nav>
+    {% if current_user.is_admin %}
+    <div class="nav-section">Administration</div>
+    <nav class="folders">
+      <a class="folder-link {% if folder == 'admin_users' %}active{% endif %}" href="{{ url_for('admin.users') }}">{{ icon('users') }}<span>Users</span></a>
+      <a class="folder-link {% if folder == 'admin_audit' %}active{% endif %}" href="{{ url_for('admin.audit_log') }}">{{ icon('audit') }}<span>Audit log</span></a>
+      {% block admin_nav_extra %}
+      <a class="folder-link {% if folder == 'admin_security' %}active{% endif %}" href="{{ url_for('phishing.dashboard') }}">{{ icon('quarantine') }}<span>Security Center</span></a>
+      <a class="folder-link {% if folder == 'admin_campaigns' %}active{% endif %}" href="{{ url_for('phishing.campaigns') }}">{{ icon('mail') }}<span>Campaigns</span></a>
+      {% endblock %}
+    </nav>
+    {% endif %}
+    <div class="sidebar-foot">
+      <div class="me">
+        <span class="avatar">{{ current_user.display_name[:1]|upper }}</span>
+        <div class="me-text"><strong>{{ current_user.display_name }}</strong><small>{{ current_user.email }}</small></div>
+      </div>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <form class="search" action="{{ url_for('mail.search') }}" method="get" role="search">
+        {{ icon('search') }}
+        <input type="search" name="q" value="{{ q|default('') }}" placeholder="Search mail, people, subjects…" aria-label="Search" maxlength="100">
+      </form>
+      <div class="topbar-actions">
+        <button class="icon-btn" id="theme-toggle" type="button" title="Toggle light / dark" aria-label="Toggle theme">
+          <span class="when-dark">{{ icon('sun') }}</span><span class="when-light">{{ icon('moon') }}</span>
+        </button>
+        <form action="{{ url_for('auth.logout') }}" method="post">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="icon-btn" type="submit" title="Sign out" aria-label="Sign out">{{ icon('logout') }}</button>
+        </form>
+      </div>
+    </header>
+    {% include "_flash.html" %}
+    <section class="content">{% block content %}{% endblock %}</section>
+  </div>
+</div>
+{% else %}
+  {% block public %}{% endblock %}
+{% endif %}
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>

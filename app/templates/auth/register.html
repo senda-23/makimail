@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Create account{% endblock %}
+{% block public %}
+<main class="auth">
+  <div class="auth-art" aria-hidden="true"><div class="orb orb-1"></div><div class="orb orb-2"></div></div>
+  <div class="auth-card">
+    <div class="auth-brand">{{ logo(44) }}<h1>maki<b>Mail</b></h1></div>
+    <p class="muted">Create your internal mailbox.</p>
+    {% include "_flash.html" %}
+    <form method="post" class="stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>Username<input name="username" value="{{ username|default('') }}" required pattern="[a-z0-9._\-]{3,32}" maxlength="32" autocomplete="username"><small class="muted">Your address will be <em>username</em>@{{ config.MAIL_DOMAIN }}</small></label>
+      <label>Display name<input name="display_name" value="{{ display_name|default('') }}" required maxlength="64"></label>
+      <label>Password<input name="password" type="password" required minlength="10" autocomplete="new-password"><small class="muted">At least 10 characters.</small></label>
+      <label>Confirm password<input name="confirm" type="password" required minlength="10" autocomplete="new-password"></label>
+      <button class="btn btn-primary btn-block" type="submit">Create account</button>
+    </form>
+    <p class="muted center">Already registered? <a href="{{ url_for('auth.login') }}">Sign in</a></p>
+  </div>
+</main>
+{% endblock %}

@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Sign in{% endblock %}
+{% block public %}
+<main class="auth">
+  <div class="auth-art" aria-hidden="true"><div class="orb orb-1"></div><div class="orb orb-2"></div></div>
+  <div class="auth-card">
+    <div class="auth-brand">{{ logo(44) }}<h1>maki<b>Mail</b></h1></div>
+    <p class="muted">Secure internal mail for your team.</p>
+    {% include "_flash.html" %}
+    <form method="post" class="stack" autocomplete="on">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>Username<input name="username" value="{{ username|default('') }}" required maxlength="32" autocomplete="username" autofocus></label>
+      <label>Password<input name="password" type="password" required autocomplete="current-password"></label>
+      <label class="check"><input type="checkbox" name="remember"> Keep me signed in</label>
+      <button class="btn btn-primary btn-block" type="submit">Sign in</button>
+    </form>
+    <p class="muted center">No account? <a href="{{ url_for('auth.register') }}">Create one</a></p>
+  </div>
+</main>
+{% endblock %}

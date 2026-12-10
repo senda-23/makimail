@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% macro err() %}
+<div class="empty">
+  <div class="err-code">{{ code }}</div>
+  <h2>{{ title }}</h2>
+  <p class="muted">{{ message }}</p>
+  <a class="btn btn-primary" href="{{ url_for('index') }}">Go home</a>
+</div>
+{% endmacro %}
+{% block content %}{{ err() }}{% endblock %}
+{% block public %}<main class="auth"><div class="auth-card">{{ err() }}</div></main>{% endblock %}

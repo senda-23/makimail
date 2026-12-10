@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Phishing campaigns{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Phishing campaigns</h1><p class="muted">Internal awareness simulations. No credential is ever requested or stored.</p></div></div>
+
+<form method="post" class="card campaign-form stack">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <label>Campaign name<input name="name" maxlength="80" required></label>
+  <label>Scenario
+    <select name="template">{% for key, t in templates.items() %}<option value="{{ key }}">{{ t.name }}</option>{% endfor %}</select>
+  </label>
+  <div class="targets">
+    {% for u in users %}<label class="check"><input type="checkbox" name="targets" value="{{ u.id }}"> {{ u.display_name }}</label>{% endfor %}
+  </div>
+  <label class="check"><input type="checkbox" name="use_filter"> Pass through the phishing detector (high-risk mails are quarantined)</label>
+  <div><button class="btn btn-primary" type="submit">Launch campaign</button></div>
+</form>
+
+<h2 class="section-title">Results</h2>
+<div class="card table-wrap">
+<table class="table">
+  <thead><tr><th>Campaign</th><th>Scenario</th><th>Detector</th><th>Targets</th><th>Quarantined</th><th>Clicked</th><th>Reported</th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+    <tr>
+      <td>{{ r.campaign.name }}</td><td>{{ r.template }}</td>
+      <td><span class="tag {{ 'tag-ok' if r.campaign.use_filter }}">{{ 'on' if r.campaign.use_filter else 'off' }}</span></td>
+      <td>{{ r.total }}</td><td>{{ r.quarantined }}</td>
+      <td>{{ r.clicked }} ({{ (100 * r.clicked / r.total)|round|int if r.total else 0 }}%)</td>
+      <td>{{ r.reported }}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="7" class="muted center">No campaign yet.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

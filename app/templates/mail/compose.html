@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Compose{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>{% if draft %}Edit draft{% else %}New message{% endif %}</h1><p class="muted">Internal delivery only — recipients must have a makiMail account.</p></div></div>
+<form method="post" enctype="multipart/form-data" class="compose card">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {% if draft %}<input type="hidden" name="draft" value="{{ draft.id }}">{% endif %}
+  {% if parent_id %}<input type="hidden" name="parent_id" value="{{ parent_id }}">{% endif %}
+  <div class="field-row"><label for="to">To</label><input id="to" name="to" value="{{ to }}" placeholder="bob, alice@{{ config.MAIL_DOMAIN }}" autocomplete="off" maxlength="2000"></div>
+  <div class="field-row"><label for="subject">Subject</label><input id="subject" name="subject" value="{{ subject }}" maxlength="200"></div>
+  <textarea name="body" rows="16" placeholder="Write your message…  Links: [text](https://example.com)" maxlength="50000" {% if not (to and not body) %}autofocus{% endif %}>{{ body }}</textarea>
+  {% if draft and draft.message.attachments %}
+    <div class="attachments">{% for a in draft.message.attachments %}<span class="attachment">{{ icon('clip',16) }}<span>{{ a.filename }}</span></span>{% endfor %}</div>
+  {% endif %}
+  <div class="compose-foot">
+    <label class="file-pick">{{ icon('clip',16) }} <span>Attach files</span><input type="file" name="attachments" multiple></label>
+    <span class="file-names muted small" id="file-names"></span>
+    <span class="grow"></span>
+    <button class="btn btn-ghost" type="submit" name="action" value="save">Save draft</button>
+    <button class="btn btn-primary" type="submit" name="action" value="send">{{ icon('sent',16) }} Send</button>
+  </div>
+</form>
+{% endblock %}

@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% set titles = {'inbox':'Inbox','starred':'Starred','sent':'Sent','drafts':'Drafts','quarantine':'Quarantine','trash':'Trash','search':'Search results'} %}
+{% block title %}{{ titles[folder] }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>{{ titles[folder] }}</h1>
+    <p class="muted">{% if folder == 'search' %}{{ page.total }} result(s) for “{{ q }}”{% else %}{{ page.total }} conversation(s){% if unread.get(folder) %} · <span class="accent">{{ unread.get(folder) }} unread</span>{% endif %}{% endif %}</p>
+  </div>
+</div>
+
+{% if folder == 'quarantine' %}
+<div class="banner banner-danger">{{ icon('quarantine') }}<div><strong>Quarantined messages</strong><span>Detected by the phishing detector (score ≥ 70) or reported by you. Links are not clickable until you release a message.</span></div></div>
+{% endif %}
+
+{% if page.items %}
+<form method="post" action="{{ url_for('mail.bulk') }}" class="mail-list-form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="folder" value="{{ folder if folder != 'search' else 'inbox' }}">
+  <div class="toolbar">
+    <label class="check" title="Select all"><input type="checkbox" id="select-all"></label>
+    {% if folder == 'trash' %}
+      <button class="btn btn-ghost btn-sm" name="action" value="restore">{{ icon('restore',16) }} Restore</button>
+      <button class="btn btn-danger btn-sm" name="action" value="delete" data-confirm="Delete selected messages permanently?">{{ icon('trash',16) }} Delete forever</button>
+    {% else %}
+      <button class="btn btn-ghost btn-sm" name="action" value="read">Mark read</button>
+      <button class="btn btn-ghost btn-sm" name="action" value="unread">Mark unread</button>
+      {% if folder == 'quarantine' %}<button class="btn btn-ghost btn-sm" name="action" value="release" data-confirm="Move selected messages to your inbox?">Release</button>{% endif %}
+      <button class="btn btn-ghost btn-sm" name="action" value="trash">{{ icon('trash',16) }} Trash</button>
+    {% endif %}
+  </div>
+
+  <ul class="mail-list">
+  {% for item in page.items %}
+    {% set m = item.message %}
+    {% set lvl = 'low' if 'sent' in (item.folder, item.prev_folder) else m.risk_score|risk_level %}
+    <li class="mail-row {% if not item.is_read %}unread{% endif %} risk-{{ lvl }}" data-href="{{ url_for('mail.view', item_id=item.id) }}">
+      <label class="check" data-stop><input type="checkbox" name="ids" value="{{ item.id }}"></label>
+      <button type="button" class="star {% if item.is_starred %}on{% endif %}" data-stop data-star="{{ item.id }}" aria-label="Star">{{ icon('starred',17) }}</button>
+      <span class="who">
+        {% if item.folder in ('sent','drafts') %}<span class="muted">To:</span> {{ m.to_addrs or '(no recipient)' }}
+        {% else %}<span class="avatar avatar-sm">{{ m.sender.display_name[:1]|upper }}</span>{{ m.sender.display_name }}{% endif %}
+      </span>
+      <span class="what">
+        {% if folder in ('search','starred') %}<span class="tag">{{ item.folder }}</span>{% endif %}
+        {% if lvl == 'high' %}<span class="tag tag-danger">risk {{ m.risk_score }}</span>{% elif lvl == 'medium' %}<span class="tag tag-warn">risk {{ m.risk_score }}</span>{% endif %}
+        <span class="subject">{{ m.subject or '(no subject)' }}</span>
+        <span class="snippet">— {{ (m.body|plain)[:120] }}</span>
+      </span>
+      <span class="meta">{% if m.attachments %}{{ icon('clip',15) }}{% endif %}<time>{{ (m.sent_at or m.created_at)|short_date }}</time></span>
+    </li>
+  {% endfor %}
+  </ul>
+</form>
+
+{% if page.pages > 1 %}
+<nav class="pager">
+  {% if page.has_prev %}<a class="btn btn-ghost btn-sm" href="{{ url_for(request.endpoint, name=folder if folder != 'search' else None, q=q or None, page=page.prev_num) }}">← Newer</a>{% endif %}
+  <span class="muted">Page {{ page.page }} / {{ page.pages }}</span>
+  {% if page.has_next %}<a class="btn btn-ghost btn-sm" href="{{ url_for(request.endpoint, name=folder if folder != 'search' else None, q=q or None, page=page.next_num) }}">Older →</a>{% endif %}
+</nav>
+{% endif %}
+
+{% else %}
+<div class="empty">
+  <div class="empty-ico">{{ icon(folder if folder in ['inbox','starred','sent','drafts','quarantine','trash'] else 'search', 40) }}</div>
+  <h2>{% if folder == 'search' %}No match{% elif folder == 'quarantine' %}Nothing suspicious{% else %}All clear{% endif %}</h2>
+  <p class="muted">{% if folder == 'search' %}Try another word.{% elif folder == 'quarantine' %}No message has been quarantined.{% else %}No messages here yet.{% endif %}</p>
+</div>
+{% endif %}
+{% endblock %}

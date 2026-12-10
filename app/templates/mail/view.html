@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}{{ msg.subject or '(no subject)' }}{% endblock %}
+{% block content %}
+{# the sender never sees the verdict: it would help tune a message until it passes #}
+{% set own_copy = 'sent' in (item.folder, item.prev_folder) %}
+{% set lvl = 'low' if own_copy else msg.risk_score|risk_level %}
+{% set quarantined = 'quarantine' in (item.folder, item.prev_folder) %}
+<div class="view-toolbar">
+  <a class="icon-btn" href="{{ url_for('mail.folder', name=item.folder) }}" title="Back">{{ icon('back') }}</a>
+  {% if item.folder not in ('trash','quarantine') %}
+    <a class="btn btn-ghost btn-sm" href="{{ url_for('mail.compose', reply=item.id) }}">{{ icon('reply',16) }} Reply</a>
+    <a class="btn btn-ghost btn-sm" href="{{ url_for('mail.compose', reply=item.id, all=1) }}">{{ icon('replyall',16) }} Reply all</a>
+    <a class="btn btn-ghost btn-sm" href="{{ url_for('mail.compose', forward=item.id) }}">{{ icon('forward',16) }} Forward</a>
+  {% endif %}
+  <span class="grow"></span>
+  {% if msg.sender_id != current_user.id %}
+    {% if reported %}<span class="tag tag-danger">reported</span>
+    {% else %}
+    <form method="post" action="{{ url_for('mail.report', item_id=item.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-danger btn-sm" data-confirm="Report this message as phishing?">{{ icon('alert',16) }} Report phishing</button>
+    </form>
+    {% endif %}
+  {% endif %}
+  {% macro act(action, label, cls='btn-ghost', confirm=None) -%}
+  <form method="post" action="{{ url_for('mail.item_action', item_id=item.id, action=action) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="from_view" value="1">
+    <button class="btn {{ cls }} btn-sm" {% if confirm %}data-confirm="{{ confirm }}"{% endif %}>{{ label }}</button>
+  </form>
+  {%- endmacro %}
+  {{ act('unstar' if item.is_starred else 'star', '★ Starred' if item.is_starred else '☆ Star') }}
+  {{ act('unread', 'Mark unread') }}
+  {% if item.folder == 'quarantine' %}{{ act('release', 'Release to inbox', 'btn-ghost', 'This message looks dangerous. Release it anyway?') }}{% endif %}
+  {% if item.folder == 'trash' %}
+    {{ act('restore', 'Restore') }}
+    {{ act('delete', 'Delete forever', 'btn-danger', 'Delete this message permanently?') }}
+  {% else %}
+    {{ act('trash', 'Move to trash') }}
+  {% endif %}
+</div>
+
+{% if lvl != 'low' %}
+<div class="banner {% if lvl == 'high' %}banner-danger{% else %}banner-warn{% endif %}">
+  {{ icon('alert') }}
+  <div>
+    <strong>{% if lvl == 'high' %}High phishing risk ({{ msg.risk_score }}/100){% else %}Be careful: this message looks suspicious ({{ msg.risk_score }}/100){% endif %}</strong>
+    {% if msg.reasons %}<ul class="reasons">{% for r in msg.reasons %}<li>{{ r }}</li>{% endfor %}</ul>{% endif %}
+  </div>
+</div>
+{% endif %}
+
+<article class="mail-view">
+  <h1 class="mail-subject">{{ msg.subject or '(no subject)' }}</h1>
+  <div class="mail-head">
+    <span class="avatar avatar-lg">{{ msg.sender.display_name[:1]|upper }}</span>
+    <div class="mail-head-text">
+      <div><strong>{{ msg.sender.display_name }}</strong> <span class="muted">&lt;{{ msg.sender.email }}&gt;</span></div>
+      <div class="muted small">to {{ msg.to_addrs }}</div>
+    </div>
+    <time class="muted small">{{ msg.sent_at.strftime('%a %d %b %Y, %H:%M') if msg.sent_at else '' }}</time>
+  </div>
+  <div class="mail-body">{{ msg.body|render_body(links=not quarantined) }}</div>
+  {% if msg.attachments %}
+  <div class="attachments">
+    {% for a in msg.attachments %}
+      <a class="attachment" href="{{ url_for('mail.attachment', att_id=a.id) }}">{{ icon('clip',16) }}<span>{{ a.filename }}</span><small class="muted">{{ (a.size/1024)|round(1) }} KB</small></a>
+    {% endfor %}
+  </div>
+  {% endif %}
+</article>
+{% endblock %}

@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Security Center{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Security Center</h1><p class="muted">Phishing detection and user reports</p></div></div>
+
+<div class="stats">
+  <div class="card stat"><small class="muted">Messages sent</small><strong>{{ stats.scanned }}</strong></div>
+  <div class="card stat stat-danger"><small class="muted">High risk (≥ 70)</small><strong>{{ stats.quarantined }}</strong></div>
+  <div class="card stat stat-warn"><small class="muted">Suspicious (40–69)</small><strong>{{ stats.suspicious }}</strong></div>
+  <div class="card stat"><small class="muted">User reports</small><strong>{{ stats.reports }}</strong></div>
+</div>
+
+<h2 class="section-title">Most triggered rules</h2>
+<div class="card table-wrap">
+<table class="table">
+  <tbody>
+  {% for reason, n in rules %}
+    <tr><td>{{ reason }}</td><td class="meter-cell"><meter min="0" max="{{ rules[0][1] }}" value="{{ n }}"></meter></td><td>{{ n }}</td></tr>
+  {% else %}
+    <tr><td class="muted center">Nothing detected yet.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+
+<h2 class="section-title">Latest flagged messages</h2>
+<div class="card table-wrap">
+<table class="table">
+  <thead><tr><th>Sent (UTC)</th><th>From</th><th>To</th><th>Subject</th><th>Score</th></tr></thead>
+  <tbody>
+  {% for m in flagged %}
+    <tr>
+      <td class="mono small">{{ m.sent_at.strftime('%Y-%m-%d %H:%M') }}</td>
+      <td>{{ m.sender.username }}</td>
+      <td class="small">{{ m.to_addrs }}</td>
+      <td>{{ m.subject }}</td>
+      <td><span class="tag {{ 'tag-danger' if m.risk_score >= 70 else 'tag-warn' }}">{{ m.risk_score }}</span></td>
+    </tr>
+  {% else %}
+    <tr><td colspan="5" class="muted center">Nothing detected yet.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+
+<h2 class="section-title">Latest user reports</h2>
+<div class="card table-wrap">
+<table class="table">
+  <thead><tr><th>Reported (UTC)</th><th>Reporter</th><th>Sender</th><th>Subject</th><th>Detector score</th></tr></thead>
+  <tbody>
+  {% for r in reports %}
+    <tr>
+      <td class="mono small">{{ r.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+      <td>{{ r.reporter.username }}</td>
+      <td>{{ r.message.sender.username }}</td>
+      <td>{{ r.message.subject }}</td>
+      <td>{{ r.message.risk_score }}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="5" class="muted center">No reports.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Users{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Users</h1><p class="muted">{{ rows|length }} account(s)</p></div></div>
+<div class="card table-wrap">
+<table class="table">
+  <thead><tr><th>User</th><th>Address</th><th>Role</th><th>Status</th><th>Mails sent</th><th>Created</th><th></th></tr></thead>
+  <tbody>
+  {% for u, sent in rows %}
+    <tr>
+      <td><span class="avatar avatar-sm">{{ u.display_name[:1]|upper }}</span> {{ u.display_name }}</td>
+      <td class="mono">{{ u.email }}</td>
+      <td><span class="tag {% if u.is_admin %}tag-accent{% endif %}">{{ u.role }}</span></td>
+      <td>{% if u.active %}<span class="dot dot-ok"></span> active{% else %}<span class="dot dot-off"></span> disabled{% endif %}</td>
+      <td>{{ sent }}</td>
+      <td class="muted">{{ u.created_at.strftime('%d/%m/%Y') }}</td>
+      <td class="actions">
+        {% if u.id != current_user.id %}
+        <form method="post" action="{{ url_for('admin.user_action', user_id=u.id, action='demote' if u.is_admin else 'promote') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-ghost btn-sm">{{ 'Demote' if u.is_admin else 'Make admin' }}</button></form>
+        <form method="post" action="{{ url_for('admin.user_action', user_id=u.id, action='disable' if u.active else 'enable') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn {{ 'btn-danger' if u.active else 'btn-ghost' }} btn-sm">{{ 'Disable' if u.active else 'Enable' }}</button></form>
+        {% else %}<span class="muted small">you</span>{% endif %}
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

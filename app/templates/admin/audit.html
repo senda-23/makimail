@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Audit log{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Audit log</h1><p class="muted">{{ page.total }} security event(s)</p></div>
+  <form method="get" class="inline-form">
+    <select name="action" data-autosubmit>
+      <option value="">All events</option>
+      {% for a in actions %}<option value="{{ a }}" {% if a == current %}selected{% endif %}>{{ a }}</option>{% endfor %}
+    </select>
+  </form>
+</div>
+<div class="card table-wrap">
+<table class="table">
+  <thead><tr><th>Time (UTC)</th><th>Event</th><th>User</th><th>IP</th><th>Detail</th></tr></thead>
+  <tbody>
+  {% for e in page.items %}
+    <tr>
+      <td class="mono small">{{ e.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+      <td><span class="tag {% if 'failed' in e.action or 'denied' in e.action or 'csrf' in e.action %}tag-danger{% elif 'success' in e.action %}tag-ok{% endif %}">{{ e.action }}</span></td>
+      <td>{{ e.username or '—' }}</td>
+      <td class="mono small">{{ e.ip }}</td>
+      <td class="small">{{ e.detail }}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="5" class="muted center">No events.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% if page.pages > 1 %}
+<nav class="pager">
+  {% if page.has_prev %}<a class="btn btn-ghost btn-sm" href="{{ url_for('admin.audit_log', action=current or None, page=page.prev_num) }}">← Newer</a>{% endif %}
+  <span class="muted">Page {{ page.page }} / {{ page.pages }}</span>
+  {% if page.has_next %}<a class="btn btn-ghost btn-sm" href="{{ url_for('admin.audit_log', action=current or None, page=page.next_num) }}">Older →</a>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}
