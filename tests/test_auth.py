@@ -1,3 +1,5 @@
+import pytest
+
 from app.extensions import db
 from app.models import AuditLog, User
 
@@ -38,6 +40,13 @@ def test_login_rate_limit(client):
 def test_open_redirect_blocked(client):
     r = client.post("/login?next=//evil.example", data={"username": "alice", "password": PASSWORD})
     assert "evil.example" not in r.headers["Location"]
+
+
+@pytest.mark.parametrize("target", ["/\t/evil.example", "/\n/evil.example", "/\r/evil.example", "/\\evil.example",
+                                    "https://evil.example"])
+def test_open_redirect_variants_blocked(client, target):
+    r = client.post("/login", query_string={"next": target}, data={"username": "alice", "password": PASSWORD})
+    assert r.headers["Location"] == "/mail/inbox"
 
 
 def test_pages_require_login(client):

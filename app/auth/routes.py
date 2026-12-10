@@ -23,8 +23,10 @@ def _login_limit():
 
 
 def _safe_next(target: str | None) -> str:
-    # Only allow local relative paths -> prevents open redirect
-    if target and target.startswith("/") and not target.startswith("//") and "\\" not in target:
+    # Only allow local relative paths -> prevents open redirect. isprintable() rejects tabs and newlines:
+    # they are stripped later when the Location header is built, turning "/<tab>/host" into "//host".
+    if (target and target.isprintable() and target.startswith("/") and not target.startswith("//")
+            and "\\" not in target):
         return target
     return url_for("mail.folder", name="inbox")
 

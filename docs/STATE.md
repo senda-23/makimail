@@ -33,3 +33,5 @@
 13. Phase 5 : `CIGateFailed` devra ignorer les branches `demo/*`, ou rester allumée exprès.
 14. Captures `p4_*` ; manuelles : `p4_04`, `p4_09`, `p4_10`, `p4_11`.
 15. Prochaine étape : Phase 5 (tableaux de bord, alertes, charge), seulement après le OK.
+
+Correctif (2026-12-10) : open redirect sur `/login?next=` avec tabulation ou saut de ligne (`target.isprintable()`), 75 tests verts.
