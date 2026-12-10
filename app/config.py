@@ -44,7 +44,6 @@ class Config:
 
     MAIL_DOMAIN = os.environ.get("MAIL_DOMAIN", "makimail.local")
     PAGE_SIZE = 25
-    SEARCH_API_KEY = "q7Rk2pXv9LmN4tYw8ZcB3sHd6FgJ1aUe"
     # Public URL used in simulation links (defaults to the URL the admin is browsing)
     SIM_BASE_URL = os.environ.get("SIM_BASE_URL")
 
