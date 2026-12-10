@@ -1,14 +1,14 @@
 # syntax=docker/dockerfile:1
 
 # ---- Stage 1: build the virtualenv (pip and its caches stay in this stage) ----
-FROM python:3.12.12-slim AS builder
+FROM python:3.12.16-slim-trixie AS builder
 WORKDIR /build
 RUN python -m venv /opt/venv
 COPY requirements.txt .
 RUN /opt/venv/bin/pip install --no-cache-dir -r requirements.txt
 
 # ---- Stage 2: runtime image = Python + virtualenv + application code ----
-FROM python:3.12.12-slim
+FROM python:3.12.16-slim-trixie
 ENV PATH=/opt/venv/bin:$PATH \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1

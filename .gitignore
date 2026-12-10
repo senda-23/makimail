@@ -10,3 +10,8 @@ reports/
 # Real secrets never go to git; only the placeholder files do
 secrets/*
 !secrets/*.example
+.coverage
+coverage.xml
+junit.xml
+gate-out/
+.venv-gate/

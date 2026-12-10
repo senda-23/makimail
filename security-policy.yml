@@ -1,0 +1,11 @@
+# Exceptions to the security gate (rules themselves: docs/security-policy.md).
+# Every entry needs a tool, an id, a reason and an expiry date. An EXPIRED entry blocks the
+# pipeline, so that an exception can never be forgotten.
+#
+# allowlist:
+#   - tool: trivy-image          # semgrep|bandit|gitleaks|trivy-fs|trivy-image|pip-audit|zap
+#     id: CVE-2000-0000          # rule id, CVE id, or gitleaks fingerprint
+#     path: ""                   # optional: only for locations starting with this
+#     reason: "why this is acceptable"
+#     expires: 2027-01-31
+allowlist: []

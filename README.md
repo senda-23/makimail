@@ -84,7 +84,7 @@ Application : <http://localhost:8000> (comptes `admin`, `alice`, `bob`, `charlie
 
 **Image Docker**
 - *Multi-stage* : `pip` s'exécute dans l'étage de construction ; l'image finale ne reçoit que le virtualenv et le code (ni caches, ni tests, ni dépendances de développement).
-- `python:3.12-slim` : petite surface d'attaque, tout en restant compatible avec les *wheels* binaires (contrairement à Alpine).
+- `python:3.12-slim` (Debian) : petite surface d'attaque, tout en restant compatible avec les *wheels* binaires (contrairement à Alpine).
 - Utilisateur non root (uid 10001), `cap_drop: ALL`, `no-new-privileges` : une faille d'exécution de code ne donne pas les droits root.
 - `HEALTHCHECK` sur `/healthz` avec `urllib` : pas besoin d'installer `curl`. `/healthz` interroge aussi la base.
 - Toutes les images sont épinglées à une version : mêmes images aujourd'hui, demain et en CI.
@@ -117,3 +117,49 @@ L'email est le canal unique : aucun service tiers supplémentaire, aucun webhook
 
 - **Traces** : Grafana Tempo + OpenTelemetry (non déployé ici).
 - **Promtail est déprécié** au profit de **Grafana Alloy** : migration à prévoir.
+
+## Phase 4 — Chaîne CI/CD DevSecOps
+
+Workflow : `.github/workflows/devsecops.yml` (push sur toute branche, pull request vers `main`, lancement manuel).
+
+| Job | Runner | Rôle |
+|---|---|---|
+| `test` | GitHub | pytest + couverture, rapport JUnit |
+| `sast` | GitHub | Semgrep (python, flask, OWASP Top 10, secrets) et Bandit : analyse du code source |
+| `sca` | GitHub | pip-audit et Trivy : dépendances vulnérables, configuration du Dockerfile |
+| `secrets` | GitHub | Gitleaks sur tout l'historique du commit |
+| `build` | GitHub | construction de l'image puis scan Trivy (paquets de l'OS) |
+| `deploy-dast` | **auto-hébergé** | déploie l'application sur la pile supervisée, puis ZAP *baseline* |
+| `gate` | **auto-hébergé** | décision unique ([politique](docs/security-policy.md)), SARIF, métriques, retour arrière |
+| `notify` | **auto-hébergé** | email du résultat |
+
+### Pourquoi deux types de runners
+
+Les tests et scans tournent sur des machines GitHub jetables. Le déploiement, le DAST et la gate tournent sur **un runner auto-hébergé sur la machine du projet** : le pipeline déploie ainsi sur la pile que Grafana surveille, et pousse ses métriques au Pushgateway local.
+
+### Sécuriser un runner auto-hébergé sur un dépôt public
+
+N'importe qui peut ouvrir une pull request ; sans précaution, son code s'exécuterait sur notre machine. Mesures prises :
+- chaque job auto-hébergé exclut les pull requests venant d'un *fork* ;
+- GitHub exige une approbation pour **tous** les contributeurs externes ;
+- `permissions: contents: read` par défaut, `security-events: write` pour la seule gate ;
+- actions épinglées par SHA de commit (un tag peut être déplacé), images par empreinte (*digest*), binaire Gitleaks vérifié par SHA-256 ;
+- les valeurs contrôlables (nom de branche, message de commit) passent par des variables d'environnement, jamais par `${{ }}` dans un script (injection de commandes).
+
+Limite : le runner s'exécute avec un utilisateur membre du groupe `docker`, équivalent à root. En production : machine dédiée et runner éphémère.
+
+### Notification par email sans secret GitHub
+
+`scripts/notify_email.py` (bibliothèque standard, STARTTLS) s'exécute sur notre machine et lit le mot de passe dans `~/makimail/secrets/smtp_password`. Le mot de passe SMTP **ne quitte jamais cette machine** : aucun secret n'est stocké dans GitHub.
+
+### Gate après déploiement
+
+Le DAST a besoin d'une application en marche : on déploie donc avant de décider. Si la gate bloque une autre branche que `main`, `main` est redéployée automatiquement. En production : déploiement dans un environnement de test éphémère, et gate **avant** la mise en production.
+
+### Un blocage réel
+
+À la première exécution locale, la gate a trouvé 6 CVE critiques corrigeables (openssl, perl) dans l'image de base `python:3.12.12-slim`. Correction : passage à `python:3.12.16-slim-trixie` (0 critique). Aucune exception n'a été ajoutée.
+
+### Démonstration
+
+`scripts/demo_reset.sh` recrée deux branches **à ne jamais fusionner** : `demo/vulnerable-pr` (injection SQL + fausse clé en dur → rouge) et `demo/fix-pr` (changements annulés → vert).

@@ -1,0 +1,258 @@
+# makiMail DevSecOps pipeline.
+#   GitHub-hosted runners: test and scan (disposable machines).
+#   Self-hosted runner (this project's machine): deploy, DAST, gate, metrics, email.
+# Scanners never fail their own job on findings: the "gate" job takes the single decision.
+name: devsecops
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+# Least privilege: jobs that need more declare it themselves
+permissions:
+  contents: read
+
+env:
+  PYTHON_VERSION: "3.12"
+  SEMGREP_VERSION: "1.189.0"
+  BANDIT_VERSION: "1.9.4"
+  PIP_AUDIT_VERSION: "2.10.1"
+  GITLEAKS_VERSION: "8.30.1"
+  GITLEAKS_SHA256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+  TRIVY_IMAGE: "aquasec/trivy@sha256:bcc376de8d77cfe086a917230e818dc9f8528e3c852f7b1aff648949b6258d1c" # 0.69.3
+  ZAP_IMAGE: "ghcr.io/zaproxy/zaproxy@sha256:9624669db72f54d86c4b46a7064518bd9bf79d8c61a4c31befa9923489f328af" # 2.17.0
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: pip install -r requirements-dev.txt
+      - run: pytest --cov=app --cov=scripts --cov-report=term --cov-report=xml --junitxml=junit.xml
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: test-results
+          path: |
+            junit.xml
+            coverage.xml
+
+  sast:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: pip install "semgrep==$SEMGREP_VERSION" "bandit[sarif]==$BANDIT_VERSION"
+      - name: Semgrep
+        run: |
+          mkdir -p reports
+          semgrep scan --metrics=off \
+            --config p/python --config p/flask --config p/owasp-top-ten --config p/secrets \
+            --json-output=reports/semgrep.json --sarif-output=reports/semgrep.sarif
+      - name: Bandit
+        run: |
+          bandit -r app --exit-zero -f json -o reports/bandit.json
+          bandit -r app --exit-zero -f sarif -o reports/bandit.sarif
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: report-sast
+          path: reports/
+
+  sca:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: pip install "pip-audit==$PIP_AUDIT_VERSION"
+      - name: pip-audit
+        # exit code 1 means "vulnerabilities found"; a crash leaves no report, which the gate blocks
+        run: |
+          mkdir -p reports
+          pip-audit -r requirements.txt -f json -o reports/pip-audit.json || true
+      - name: Trivy filesystem and Dockerfile
+        run: |
+          trivy() { docker run --rm -v "$PWD:/src" -w /src "$TRIVY_IMAGE" "$@"; }
+          trivy fs --scanners vuln,misconfig --format json -o reports/trivy-fs.json .
+          trivy convert --format sarif -o reports/trivy-fs.sarif reports/trivy-fs.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: report-sca
+          path: reports/
+
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # a secret removed in a later commit is still in the history
+      - name: Install gitleaks (checksum verified)
+        run: |
+          curl -fsSL -o gitleaks.tar.gz "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  gitleaks.tar.gz" | sha256sum -c -
+          tar xzf gitleaks.tar.gz -C /usr/local/bin gitleaks 2>/dev/null || sudo tar xzf gitleaks.tar.gz -C /usr/local/bin gitleaks
+      - name: Scan the history of this commit
+        # HEAD only: otherwise another branch's leak would turn this build red
+        run: |
+          mkdir -p reports
+          for format in json sarif; do
+            gitleaks git --log-opts="--full-history HEAD" --redact --exit-code 0 \
+              --report-format "$format" --report-path "reports/gitleaks.$format" .
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: report-secrets
+          path: reports/
+
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: docker build -t makimail-app:ci .
+      - name: Trivy image scan
+        run: |
+          mkdir -p reports
+          trivy() { docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD:/src" -w /src "$TRIVY_IMAGE" "$@"; }
+          trivy image --scanners vuln --format json -o reports/trivy-image.json makimail-app:ci
+          trivy convert --format sarif -o reports/trivy-image.sarif reports/trivy-image.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: report-build
+          path: reports/
+
+  deploy-dast:
+    needs: [test, sast, sca, secrets, build]
+    # Public repository: never run code coming from a fork on our own machine
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, makimail]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Deploy the application on the monitored stack
+        # --no-deps: only the app is rebuilt; database and monitoring keep running
+        run: docker compose --env-file "$HOME/makimail/.env" up -d --build --no-deps --wait app
+      - name: Wait for /healthz
+        run: curl -fsS --retry 30 --retry-delay 2 --retry-all-errors http://localhost:8000/healthz
+      - name: ZAP baseline (DAST)
+        run: |
+          mkdir -p reports && cp .zap/rules.tsv reports/rules.tsv && chmod 777 reports
+          docker run --rm --network host -v "$PWD/reports:/zap/wrk" "$ZAP_IMAGE" \
+            zap-baseline.py -t http://localhost:8000 -J zap.json -r zap.html -c rules.tsv -I
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: report-dast
+          path: |
+            reports/zap.json
+            reports/zap.html
+
+  gate:
+    needs: [test, sast, sca, secrets, build, deploy-dast]
+    if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: [self-hosted, makimail]
+    permissions:
+      contents: read
+      security-events: write # SARIF upload to the Security tab
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: report-*
+          path: reports
+          merge-multiple: true
+      - name: Security gate
+        id: gate
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          PUSHGATEWAY_URL: http://127.0.0.1:9091
+          REPO: ${{ github.repository }}
+          # Passed as environment variables, never pasted into the script: no shell injection
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          python3 -m venv .venv-gate
+          .venv-gate/bin/pip install -q "$(grep -i '^pyyaml==' requirements-dev.txt)"
+          .venv-gate/bin/python scripts/security_gate.py
+      - name: SARIF semgrep
+        if: always() && hashFiles('reports/semgrep.sarif') != ''
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          sarif_file: reports/semgrep.sarif
+          category: semgrep
+      - name: SARIF bandit
+        if: always() && hashFiles('reports/bandit.sarif') != ''
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          sarif_file: reports/bandit.sarif
+          category: bandit
+      - name: SARIF trivy-fs
+        if: always() && hashFiles('reports/trivy-fs.sarif') != ''
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          sarif_file: reports/trivy-fs.sarif
+          category: trivy-fs
+      - name: SARIF trivy-image
+        if: always() && hashFiles('reports/trivy-image.sarif') != ''
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          sarif_file: reports/trivy-image.sarif
+          category: trivy-image
+      - name: SARIF gitleaks
+        if: always() && hashFiles('reports/gitleaks.sarif') != ''
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          sarif_file: reports/gitleaks.sarif
+          category: gitleaks
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: security-reports
+          path: |
+            reports/
+            gate-out/
+      - name: Check out main for rollback
+        if: always() && steps.gate.outcome == 'failure' && needs.deploy-dast.result != 'skipped' && (github.head_ref || github.ref_name) != 'main'
+        id: rollback
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          path: main-src
+      - name: Redeploy main (blocked code must not stay deployed)
+        if: always() && steps.rollback.outcome == 'success'
+        run: docker compose -f main-src/docker-compose.yml --env-file "$HOME/makimail/.env" up -d --build --no-deps --wait app
+
+  notify:
+    needs: [test, sast, sca, secrets, build, deploy-dast, gate]
+    if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: [self-hosted, makimail]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true # no artifact means the gate failed early: still send the email
+        with:
+          name: security-reports
+          path: security-reports
+      - name: Email the result
+        # No GitHub secret: the SMTP password never leaves this machine (~/makimail/secrets)
+        env:
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          COMMIT="$(git log -1 --format='%h %s')"
+          AUTHOR="$(git log -1 --format='%an')"
+          export COMMIT AUTHOR
+          python3 scripts/notify_email.py --result security-reports/gate-out/gate-result.json

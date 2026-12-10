@@ -1,0 +1,5 @@
+# ZAP baseline rules we IGNORE: <rule id><TAB>IGNORE<TAB>(name) reason. Everything not listed is reported.
+10027	IGNORE	(Suspicious Comments) informational: matches ordinary words in our own commented app.js, no sensitive data
+10049	IGNORE	(Cacheability) informational: authenticated pages send Cache-Control: no-store on purpose
+10111	IGNORE	(Authentication Request Identified) informational: ZAP found the login form, which is expected
+10112	IGNORE	(Session Management Response) informational: ZAP found the session cookie, which is expected
