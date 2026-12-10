@@ -8,4 +8,8 @@
 #     path: ""                   # optional: only for locations starting with this
 #     reason: "why this is acceptable"
 #     expires: 2027-01-31
-allowlist: []
+allowlist:
+  - tool: gitleaks
+    id: "4fe21cdc9a820d1964158fe7f338b50893ff8a7d:app/config.py:generic-api-key:47"
+    reason: "Fake demo key, removed from the code and revoked; it only remains in the git history"
+    expires: 2027-01-09
