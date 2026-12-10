@@ -2,7 +2,7 @@ import io
 
 from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, send_file, url_for
 from flask_login import current_user, login_required
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, text
 
 from ..extensions import db
 from ..metrics import PHISHING_REPORTS, QUARANTINE_RELEASES
@@ -73,7 +73,14 @@ def search():
     q = request.args.get("q", "").strip()[:100]
     if not q:
         return redirect(url_for(".folder", name=INBOX))
-    page = db.paginate(_list_query(None, q), per_page=current_app.config["PAGE_SIZE"], error_out=False)
+    like = q.lower().replace("%", "\\%").replace("_", "\\_")
+    sql = f"""SELECT mail_items.id FROM mail_items JOIN messages ON messages.id = mail_items.message_id
+              WHERE mail_items.owner_id = {current_user.id} AND mail_items.folder != 'trash'
+              AND (lower(messages.subject) LIKE '%{like}%' ESCAPE '\\'
+                   OR lower(messages.body) LIKE '%{like}%' ESCAPE '\\')"""
+    ids = db.session.execute(text(sql)).scalars().all()
+    stmt = select(MailItem).where(MailItem.id.in_(ids)).order_by(MailItem.id.desc())
+    page = db.paginate(stmt, per_page=current_app.config["PAGE_SIZE"], error_out=False)
     return render_template("mail/list.html", folder="search", page=page, q=q)
 
 
