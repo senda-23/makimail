@@ -1,9 +1,10 @@
 """Prometheus instrumentation: RED metrics (Rate, Errors, Duration) + business counters."""
+import hmac
 import logging
 import time
 import uuid
 
-from flask import Blueprint, Response, g, request
+from flask import Blueprint, Response, current_app, g, request
 from flask_login import current_user
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
 
@@ -66,6 +67,19 @@ def init_metrics(app):
     app.register_blueprint(bp)
 
 
+def _authorized() -> bool:
+    header = request.headers.get("Authorization", "")
+    if not header and current_app.config.get("TESTING"):
+        return True  # unit tests read the counters without a token
+    token = current_app.config.get("METRICS_TOKEN")
+    if not token:
+        return False  # fail closed: no token configured means nobody can scrape
+    # compare_digest takes the same time whatever the number of matching characters (no timing leak)
+    return hmac.compare_digest(header.encode(), f"Bearer {token}".encode())
+
+
 @bp.route("/metrics")
 def metrics():
+    if not _authorized():
+        return Response("Unauthorized\n", 401, {"WWW-Authenticate": "Bearer"}, mimetype="text/plain")
     return Response(generate_latest(), mimetype=CONTENT_TYPE_LATEST)

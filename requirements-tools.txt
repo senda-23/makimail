@@ -1,0 +1,3 @@
+# Documentation tooling only (screenshots). Not needed to run or test the application.
+# After install: playwright install chromium
+playwright==1.65.3

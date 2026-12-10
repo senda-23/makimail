@@ -1,0 +1,182 @@
+# makiMail stack: application + database + observability.
+# All variables come from .env (create it with scripts/bootstrap.sh). Monitoring UIs are bound to
+# 127.0.0.1 only: they are for the operator of this machine, not for the network.
+name: makimail
+
+services:
+  postgres:
+    image: postgres:16.11-alpine
+    environment:
+      POSTGRES_USER: makimail
+      POSTGRES_DB: makimail
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run scripts/bootstrap.sh first}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U makimail -d makimail"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [makinet]
+    restart: unless-stopped
+
+  app:
+    build: .
+    image: makimail-app:local
+    ports:
+      - "8000:8000"
+    environment:
+      SECRET_KEY: ${SECRET_KEY:?run scripts/bootstrap.sh first}
+      DATABASE_URL: postgresql+psycopg://makimail:${POSTGRES_PASSWORD}@postgres:5432/makimail
+      METRICS_TOKEN: ${METRICS_TOKEN:?run scripts/bootstrap.sh first}
+      SEED_PASSWORD: ${SEED_PASSWORD:-}
+      LOGIN_RATE_LIMIT: ${LOGIN_RATE_LIMIT:-5 per minute}
+      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    labels:
+      logging: promtail
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    networks: [makinet]
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+      - --web.enable-lifecycle
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/prometheus/rules:/etc/prometheus/rules:ro
+      - ./secrets/metrics_token:/etc/prometheus/secrets/metrics_token:ro
+      - promdata:/prometheus
+    group_add: ["${SECRETS_GID:-1000}"] # to read the mounted token (mode 640)
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9090/-/healthy"]
+      interval: 10s
+    networks: [makinet]
+    restart: unless-stopped
+
+  alertmanager:
+    image: prom/alertmanager:v0.28.1
+    # Alertmanager does not expand environment variables: render the template at start
+    entrypoint: ["/bin/sh", "/etc/alertmanager/render.sh"]
+    environment:
+      SMTP_USER: ${SMTP_USER:?set it in .env}
+      ALERT_EMAIL_TO: ${ALERT_EMAIL_TO:?set it in .env}
+    ports:
+      - "127.0.0.1:9093:9093"
+    volumes:
+      - ./monitoring/alertmanager/alertmanager.yml.tmpl:/etc/alertmanager/alertmanager.yml.tmpl:ro
+      - ./monitoring/alertmanager/render.sh:/etc/alertmanager/render.sh:ro
+      - ./secrets/smtp_password:/etc/alertmanager/secrets/smtp_password:ro
+      - amdata:/alertmanager
+    group_add: ["${SECRETS_GID:-1000}"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9093/-/healthy"]
+      interval: 10s
+    networks: [makinet]
+    restart: unless-stopped
+
+  pushgateway:
+    image: prom/pushgateway:v1.11.0
+    ports:
+      - "127.0.0.1:9091:9091"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9091/-/healthy"]
+      interval: 10s
+    networks: [makinet]
+    restart: unless-stopped
+
+  node-exporter:
+    image: prom/node-exporter:v1.9.1
+    command:
+      - --path.rootfs=/host
+    pid: host
+    volumes:
+      - /:/host:ro,rslave
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9100/"]
+      interval: 10s
+    networks: [makinet]
+    restart: unless-stopped
+
+  cadvisor:
+    image: ghcr.io/google/cadvisor:0.55.1
+    command:
+      - --docker_only=true
+      - --housekeeping_interval=10s
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker:/var/lib/docker:ro
+    networks: [makinet]
+    restart: unless-stopped
+
+  loki:
+    image: grafana/loki:3.5.5 # newer images are distroless: no tool left to run a healthcheck
+    command: ["-config.file=/etc/loki/loki.yml"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3100/ready"]
+      interval: 10s
+      start_period: 40s
+    ports:
+      - "127.0.0.1:3100:3100"
+    volumes:
+      - ./monitoring/loki/loki.yml:/etc/loki/loki.yml:ro
+      - lokidata:/loki
+    networks: [makinet]
+    restart: unless-stopped
+
+  promtail:
+    image: grafana/promtail:3.5.8
+    command: ["-config.file=/etc/promtail/promtail.yml"]
+    volumes:
+      - ./monitoring/promtail/promtail.yml:/etc/promtail/promtail.yml:ro
+      # Read-only mount, but the Docker API stays powerful: see the README
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - promtaildata:/var/lib/promtail
+    depends_on: [loki]
+    healthcheck: # the image has neither curl nor wget: speak HTTP with bash itself
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9080 && printf 'GET /ready HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q '200 OK' <&3"]
+      interval: 10s
+    networks: [makinet]
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:12.1.1
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?run scripts/bootstrap.sh first}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafanadata:/var/lib/grafana
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/health"]
+      interval: 10s
+    networks: [makinet]
+    restart: unless-stopped
+
+networks:
+  makinet:
+    name: makinet
+
+volumes:
+  pgdata:
+  promdata:
+  amdata:
+  lokidata:
+  promtaildata:
+  grafanadata:

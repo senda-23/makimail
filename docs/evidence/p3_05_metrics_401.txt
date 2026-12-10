@@ -1,0 +1,21 @@
+$ curl -si http://127.0.0.1:8000/metrics; echo; echo "--- with a wrong token:"; curl -si -H "Authorization: Bearer wrong" http://127.0.0.1:8000/metrics | head -1
+HTTP/1.1 401 UNAUTHORIZED
+Server: gunicorn
+Date: Thu, 10 Dec 2026 16:34:06 GMT
+Connection: keep-alive
+WWW-Authenticate: Bearer
+Content-Type: text/plain; charset=utf-8
+Content-Length: 13
+Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+X-Content-Type-Options: nosniff
+X-Frame-Options: DENY
+Referrer-Policy: strict-origin-when-cross-origin
+Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
+Cross-Origin-Opener-Policy: same-origin
+Cross-Origin-Resource-Policy: same-origin
+Vary: Cookie
+
+Unauthorized
+
+--- with a wrong token:
+HTTP/1.1 401 UNAUTHORIZED

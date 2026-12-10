@@ -7,3 +7,6 @@ venv/
 instance/
 .pytest_cache/
 reports/
+# Real secrets never go to git; only the placeholder files do
+secrets/*
+!secrets/*.example

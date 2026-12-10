@@ -1,0 +1,13 @@
+groups:
+  - name: application
+    rules:
+      - alert: AppDown
+        # "up" is created by Prometheus itself: 0 when the scrape fails
+        expr: up{job="makimail"} == 0
+        # Short window for the demo; production would use 2 to 5 minutes to absorb restarts
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "makiMail is down"
+          description: "Prometheus has not been able to scrape the application for more than 1 minute."

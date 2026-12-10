@@ -6,11 +6,17 @@ def _bool(name: str, default: bool = False) -> bool:
     return os.environ.get(name, str(default)).strip().lower() in {"1", "true", "yes", "on"}
 
 
+# No ProxyFix on purpose: there is no reverse proxy in front of the app, so request.remote_addr is
+# the real TCP peer. Trusting X-Forwarded-For here would let any client forge its IP address and
+# bypass the per-IP login rate limit (and falsify the audit log).
 class Config:
     SECRET_KEY = os.environ.get("SECRET_KEY")
     SQLALCHEMY_DATABASE_URI = os.environ.get("DATABASE_URL", "sqlite:///makimail.db")
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     SQLALCHEMY_ENGINE_OPTIONS = {"pool_pre_ping": True}
+
+    # Bearer token Prometheus must send to read /metrics
+    METRICS_TOKEN = os.environ.get("METRICS_TOKEN")
 
     # Uploads (attachments) are capped to protect memory / DB size
     MAX_CONTENT_LENGTH = 2 * 1024 * 1024

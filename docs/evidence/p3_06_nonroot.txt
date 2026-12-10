@@ -1,0 +1,5 @@
+$ docker compose exec -T app id; docker compose top app
+uid=10001(app) gid=10001(app) groups=10001(app)
+SERVICE  #   UID    PID    PPID   C   STIME  TTY  TIME      CMD
+app      1   10001  13630  13607  0   17:32  ?    00:00:00  /opt/venv/bin/python /opt/venv/bin/gunicorn wsgi:app
+app      1   10001  13814  13630  2   17:32  ?    00:00:01  /opt/venv/bin/python /opt/venv/bin/gunicorn wsgi:app

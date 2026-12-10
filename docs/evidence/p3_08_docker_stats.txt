@@ -1,0 +1,12 @@
+$ docker stats --no-stream --format "table {{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}\t{{.MemPerc}}" $(docker compose ps -q)
+NAME                       CPU %     MEM USAGE / LIMIT     MEM %
+makimail-alertmanager-1    0.07%     51.05MiB / 14.86GiB   0.34%
+makimail-app-1             0.03%     72.52MiB / 14.86GiB   0.48%
+makimail-cadvisor-1        6.90%     153.4MiB / 14.86GiB   1.01%
+makimail-grafana-1         0.20%     80.44MiB / 14.86GiB   0.53%
+makimail-loki-1            4.24%     71.55MiB / 14.86GiB   0.47%
+makimail-node-exporter-1   0.00%     26.65MiB / 14.86GiB   0.18%
+makimail-postgres-1        0.00%     33.74MiB / 14.86GiB   0.22%
+makimail-prometheus-1      0.07%     46.21MiB / 14.86GiB   0.30%
+makimail-promtail-1        4.36%     24.48MiB / 14.86GiB   0.16%
+makimail-pushgateway-1     0.00%     30.42MiB / 14.86GiB   0.20%

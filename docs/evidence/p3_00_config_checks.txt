@@ -1,0 +1,19 @@
+$ docker compose exec -T prometheus promtool check config /etc/prometheus/prometheus.yml; docker compose exec -T prometheus promtool check rules /etc/prometheus/rules/app.yml; docker compose exec -T alertmanager amtool check-config /tmp/alertmanager.yml
+Checking /etc/prometheus/prometheus.yml
+  SUCCESS: 1 rule files found
+ SUCCESS: /etc/prometheus/prometheus.yml is valid prometheus config file syntax
+
+Checking /etc/prometheus/rules/app.yml
+  SUCCESS: 1 rules found
+
+Checking /etc/prometheus/rules/app.yml
+  SUCCESS: 1 rules found
+
+Checking '/tmp/alertmanager.yml'  SUCCESS
+Found:
+ - global config
+ - route
+ - 0 inhibit rules
+ - 1 receivers
+ - 0 templates
+

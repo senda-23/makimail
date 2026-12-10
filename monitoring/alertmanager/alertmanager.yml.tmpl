@@ -1,0 +1,33 @@
+# Rendered by render.sh: __SMTP_USER__ and __ALERT_EMAIL_TO__ come from .env
+global:
+  smtp_smarthost: smtp.gmail.com:587
+  smtp_require_tls: true
+  smtp_from: "__SMTP_USER__"
+  smtp_auth_username: "__SMTP_USER__"
+  smtp_auth_password_file: /etc/alertmanager/secrets/smtp_password
+
+route:
+  receiver: email
+  group_by: [alertname]
+  group_wait: 10s        # wait for other alerts of the same group before the first email
+  group_interval: 1m     # delay before an update (including "resolved") for a group
+  repeat_interval: 3h    # re-send while still firing (limits alert fatigue)
+
+receivers:
+  - name: email
+    email_configs:
+      - to: "__ALERT_EMAIL_TO__"
+        send_resolved: true
+        headers:
+          Subject: '[makiMail][{{ .Status | toUpper }}] {{ .CommonLabels.alertname }}'
+        html: |
+          <div style="font-family:Arial,sans-serif;max-width:600px">
+            <h2 style="color:{{ if eq .Status "firing" }}#c0392b{{ else }}#27ae60{{ end }}">
+              {{ .Status | toUpper }}: {{ .CommonLabels.alertname }}</h2>
+            {{ range .Alerts }}
+            <p><b>{{ .Annotations.summary }}</b><br>{{ .Annotations.description }}</p>
+            <p>Severity: <b>{{ .Labels.severity }}</b><br>
+               Started: {{ .StartsAt.UTC.Format "2006-01-02 15:04:05" }} UTC</p>
+            {{ end }}
+            <p><a href="http://localhost:3000">Open Grafana</a></p>
+          </div>

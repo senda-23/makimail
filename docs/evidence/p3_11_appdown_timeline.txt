@@ -1,0 +1,12 @@
+$ bash /tmp/claude-1000/s/012169034903/scratchpad/appdown.sh
+16:45:06 emails sent before the test: 4 (failed: 0)
+16:45:07 +0s    app stopped
+16:45:31 +25s   AppDown pending
+16:46:30 +84s   AppDown firing
+16:46:30 +84s   AppDown received by Alertmanager
+16:46:40 +94s   FIRING email sent
+p3_09_alertmanager_alert.png
+16:46:45 +0s    app started
+16:47:01 +17s   alert resolved in Prometheus
+16:47:41 +57s   RESOLVED email sent
+emails failed: 0

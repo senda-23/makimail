@@ -24,6 +24,7 @@ def create_app(config_class=Config):
         app.config["SQLALCHEMY_DATABASE_URI"] = os.environ.get(
             "DATABASE_URL", app.config["SQLALCHEMY_DATABASE_URI"]
         )
+        app.config["METRICS_TOKEN"] = os.environ.get("METRICS_TOKEN", app.config.get("METRICS_TOKEN"))
     if not app.config.get("SECRET_KEY") or app.config["SECRET_KEY"] == "change-me":
         raise RuntimeError("SECRET_KEY must be set (see .env.example)")
 

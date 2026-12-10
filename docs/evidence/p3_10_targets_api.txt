@@ -1,0 +1,7 @@
+$ curl -s http://127.0.0.1:9090/api/v1/targets | python3 -c "import json,sys; [print(t[\"labels\"][\"job\"].ljust(14), t[\"health\"], t[\"scrapeUrl\"]) for t in json.load(sys.stdin)[\"data\"][\"activeTargets\"]]"
+alertmanager   up http://alertmanager:9093/metrics
+cadvisor       up http://cadvisor:8080/metrics
+makimail       up http://app:8000/metrics
+node-exporter  up http://node-exporter:9100/metrics
+prometheus     up http://localhost:9090/metrics
+pushgateway    up http://pushgateway:9091/metrics

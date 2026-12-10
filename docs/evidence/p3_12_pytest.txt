@@ -1,0 +1,15 @@
+$ .venv/bin/pytest -v 2>&1 | tail -70
+============================= test session starts ==============================
+platform linux -- Python 3.13.5, pytest-9.1.1, pluggy-1.7.0
+rootdir: /home/senda/makimail
+configfile: pytest.ini
+testpaths: tests
+collected 52 items
+
+tests/test_auth.py ..........                                            [ 19%]
+tests/test_mail.py ...........                                           [ 40%]
+tests/test_metrics.py ......                                             [ 51%]
+tests/test_phishing.py .....................                             [ 92%]
+tests/test_security.py ....                                              [100%]
+
+============================= 52 passed in 37.85s ==============================
