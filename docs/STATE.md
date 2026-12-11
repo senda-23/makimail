@@ -35,3 +35,5 @@
 15. Prochaine étape : Phase 5 (tableaux de bord, alertes, charge), seulement après le OK.
 
 Correctif (2026-12-10) : open redirect sur `/login?next=` avec tabulation ou saut de ligne (`target.isprintable()`), 75 tests verts.
+
+2026-12-11 (part of Phase 5): k6 load test (load/k6-webmail.js, scripts/load_test.sh) and dashboard makimail-overview. Result: 13214 requests, 0% failed, p95 195 ms. Not built: extra alert rules, traces.
